@@ -1,73 +1,105 @@
-# React + TypeScript + Vite
+# Lot Size Calculator
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A fast, mobile-friendly position sizing tool built for forex and indices traders. Designed specifically around **PU Prime** broker specs but works with any broker via manual spec overrides.
 
-Currently, two official plugins are available:
+---
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Features
 
-## React Compiler
+- **Accurate lot sizing** for Gold (XAUUSD), Silver (XAGUSD), Nasdaq 100 (NAS100), and S&P 500 (SP500)
+- **Broker spec override** — enter the `$ per 1.00 move @ 1.0 lot` value directly from MT5 contract specs for exact calculations
+- **Risk % quick-select** — one-tap buttons for 1%, 2%, 3%, 5% with custom input
+- **SL amount** — see the exact dollar loss if stop loss is hit, based on the calculated lot
+- **TP amount** — optional take profit pips input shows the exact dollar profit if TP is hit
+- **Risk : Reward ratio** — auto-calculated when both SL and TP pips are entered
+- **Persistent preferences** — balance, instrument, risk %, SL, TP, and broker overrides are saved to localStorage
+- **Index quick toggle** — switch between NAS100 and SP500 instantly from the header
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+---
 
-## Expanding the ESLint configuration
+## Stack
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+| Layer | Tech |
+|---|---|
+| UI framework | React 19 + TypeScript |
+| Styling | Tailwind CSS v4 |
+| Bundler | Vite 7 |
+| Architecture | Domain / Application / Infrastructure / UI |
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+---
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+## Project Structure
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```
+src/
+├── domain/
+│   ├── instruments.js        # Instrument definitions (pip size, lot step, defaults)
+│   └── lotCalculator.js      # Core lot size & TP/SL dollar amount logic
+├── application/
+│   └── calculatePositionUseCase.js  # Use case wrapper
+├── infrastructure/
+│   └── storage.js            # localStorage persistence
+└── ui/
+    ├── components/
+    │   ├── Alert.jsx
+    │   ├── Card.jsx
+    │   ├── Input.jsx
+    │   ├── PillButton.jsx
+    │   └── Segmented.jsx
+    └── pages/
+        └── CalculatorPage.jsx  # Main calculator page
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+---
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## How the Calculation Works
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+1. **Risk amount** = `balance × (riskPercent / 100)`
+2. **Price move** = `stopLossPips` converted to price units via instrument's `pipToPrice()`
+3. **Loss per lot** = `priceMove × usdPer1MoveAt1Lot`
+4. **Raw lot** = `riskAmount / lossPerLot`
+5. **Rounded lot** = rounded down to the instrument's lot step, floored at minimum lot
+6. **Actual SL $** = `finalLot × lossPerLot`
+7. **TP $** = `finalLot × tpPriceMove × usdPer1MoveAt1Lot` (when TP pips entered)
+8. **R:R** = `tpAmount / actualRisk`
+
+---
+
+## Broker Override Field
+
+The `$ per 1.00 move @ 1.0 lot` field is what makes this calculator accurate across brokers.
+
+**How to find it in MT5:**
+1. Open MT5 → right-click the symbol in Market Watch → **Specification**
+2. Look for **Contract Size** and **Tick Value**
+3. For Gold on PU Prime: contract size = 100 → `$100 per $1 move @ 1.0 lot`
+4. For indices, this value varies by broker — always override from specs
+
+The field is saved per-instrument, so each symbol remembers its own value.
+
+---
+
+## Getting Started
+
+```bash
+npm install
+npm run dev
 ```
+
+Build for production:
+
+```bash
+npm run build
+npm run preview
+```
+
+---
+
+## Supported Instruments
+
+| Symbol | Description | Default $/move/lot |
+|---|---|---|
+| XAUUSD | Gold | $100 |
+| XAGUSD | Silver | $5000 (override recommended) |
+| NAS100 | Nasdaq 100 | $1 (override required) |
+| SP500 | S&P 500 | $1 (override required) |
