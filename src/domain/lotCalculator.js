@@ -7,6 +7,7 @@ export function calculateLot({
   balance,
   riskPercent,
   stopLossPips,
+  takeProfitPips,
   instrument,
   usdPer1MoveAt1Lot,
 }) {
@@ -37,6 +38,10 @@ export function calculateLot({
   const actualRisk = finalLot * perLotLossForMove;
   const actualRiskPercent = balance > 0 ? (actualRisk / balance) * 100 : 0;
 
+  const tpPriceMove = takeProfitPips > 0 ? instrument.pipToPrice(takeProfitPips) : 0;
+  const tpAmount = tpPriceMove > 0 ? finalLot * tpPriceMove * usdPer1MoveAt1Lot : null;
+  const rrRatio = tpAmount != null && actualRisk > 0 ? tpAmount / actualRisk : null;
+
   return {
     errors,
     riskWarning,
@@ -47,5 +52,8 @@ export function calculateLot({
     actualRisk,
     actualRiskPercent,
     minLotApplied: finalLot === instrument.minLot && rawLot < instrument.minLot,
+    tpPriceMove,
+    tpAmount,
+    rrRatio,
   };
 }

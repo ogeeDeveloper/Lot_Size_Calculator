@@ -22,6 +22,7 @@ export default function CalculatorPage() {
   const [balance, setBalance] = useState(saved?.balance ?? 80);
   const [riskPercent, setRiskPercent] = useState(saved?.riskPercent ?? 2);
   const [stopLossPips, setStopLossPips] = useState(saved?.stopLossPips ?? 100);
+  const [takeProfitPips, setTakeProfitPips] = useState(saved?.takeProfitPips ?? "");
 
   // Broker-dependent value: $ loss for a 1.00 price move @ 1.0 lot
   const [usdPer1MoveAt1Lot, setUsdPer1MoveAt1Lot] = useState(
@@ -37,6 +38,7 @@ export default function CalculatorPage() {
       balance,
       riskPercent,
       stopLossPips,
+      takeProfitPips,
       usdPer1MoveAt1Lot: {
         ...(saved?.usdPer1MoveAt1Lot ?? {}),
         [instrumentKey]: usdPer1MoveAt1Lot,
@@ -44,7 +46,7 @@ export default function CalculatorPage() {
     };
     savePrefs(prefs);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [instrumentKey, indexToggle, balance, riskPercent, stopLossPips, usdPer1MoveAt1Lot]);
+  }, [instrumentKey, indexToggle, balance, riskPercent, stopLossPips, takeProfitPips, usdPer1MoveAt1Lot]);
 
   // If switching instruments, load last usdPer1MoveAt1Lot for it
   useEffect(() => {
@@ -58,10 +60,11 @@ export default function CalculatorPage() {
       balance: Number(balance),
       riskPercent: Number(riskPercent),
       stopLossPips: Number(stopLossPips),
+      takeProfitPips: Number(takeProfitPips) || 0,
       instrument,
       usdPer1MoveAt1Lot: Number(usdPer1MoveAt1Lot),
     });
-  }, [balance, riskPercent, stopLossPips, instrument, usdPer1MoveAt1Lot]);
+  }, [balance, riskPercent, stopLossPips, takeProfitPips, instrument, usdPer1MoveAt1Lot]);
 
   // Instrument toggle for indices
   const handleIndexToggle = (val) => {
@@ -167,6 +170,15 @@ export default function CalculatorPage() {
               />
 
               <Input
+                label="Take Profit (pips)"
+                hint="Optional — shows TP amount & R:R"
+                type="number"
+                value={takeProfitPips}
+                onChange={(e) => setTakeProfitPips(e.target.value)}
+                min="1"
+              />
+
+              <Input
                 label="$ per 1.00 move @ 1.0 lot"
                 hint="Override from MT5 specs"
                 type="number"
@@ -195,12 +207,12 @@ export default function CalculatorPage() {
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="rounded-xl bg-zinc-950 border border-zinc-800 p-4">
-                  <div className="text-xs text-zinc-400">Risk Amount</div>
+                  <div className="text-xs text-zinc-400">Recommended Lot</div>
                   <div className="text-2xl font-semibold mt-1">
-                    ${computed.riskAmount.toFixed(2)}
+                    {computed.roundedLot.toFixed(2)}
                   </div>
 
-                  <div className="mt-3 text-xs text-zinc-400">Stop Loss Price Move</div>
+                  <div className="mt-3 text-xs text-zinc-400">SL Price Move</div>
                   <div className="text-lg font-medium mt-1">
                     {computed.priceMove.toFixed(instrument.decimals)}{" "}
                     <span className="text-zinc-400 text-sm">(price units)</span>
@@ -208,19 +220,47 @@ export default function CalculatorPage() {
                 </div>
 
                 <div className="rounded-xl bg-zinc-950 border border-zinc-800 p-4">
-                  <div className="text-xs text-zinc-400">Recommended Lot</div>
-                  <div className="text-2xl font-semibold mt-1">
-                    {computed.roundedLot.toFixed(2)}
+                  <div className="text-xs text-zinc-400">SL Amount (loss if hit)</div>
+                  <div className="text-2xl font-semibold mt-1 text-red-400">
+                    -${computed.actualRisk.toFixed(2)}
                   </div>
 
-                  <div className="mt-3 text-xs text-zinc-400">Actual Risk</div>
+                  <div className="mt-3 text-xs text-zinc-400">Risk %</div>
                   <div className="text-lg font-medium mt-1">
-                    ${computed.actualRisk.toFixed(2)}{" "}
-                    <span className="text-zinc-400 text-sm">
-                      ({computed.actualRiskPercent.toFixed(2)}%)
-                    </span>
+                    {computed.actualRiskPercent.toFixed(2)}%{" "}
+                    <span className="text-zinc-400 text-sm">of balance</span>
                   </div>
                 </div>
+
+                {computed.tpAmount != null && (
+                  <div className="rounded-xl bg-zinc-950 border border-zinc-800 p-4">
+                    <div className="text-xs text-zinc-400">TP Amount (profit if hit)</div>
+                    <div className="text-2xl font-semibold mt-1 text-emerald-400">
+                      +${computed.tpAmount.toFixed(2)}
+                    </div>
+
+                    <div className="mt-3 text-xs text-zinc-400">TP Price Move</div>
+                    <div className="text-lg font-medium mt-1">
+                      {computed.tpPriceMove.toFixed(instrument.decimals)}{" "}
+                      <span className="text-zinc-400 text-sm">(price units)</span>
+                    </div>
+                  </div>
+                )}
+
+                {computed.rrRatio != null && (
+                  <div className="rounded-xl bg-zinc-950 border border-zinc-800 p-4">
+                    <div className="text-xs text-zinc-400">Risk : Reward</div>
+                    <div className="text-2xl font-semibold mt-1">
+                      1 : {computed.rrRatio.toFixed(2)}
+                    </div>
+
+                    <div className="mt-3 text-xs text-zinc-400">Risk Amount (target)</div>
+                    <div className="text-lg font-medium mt-1">
+                      ${computed.riskAmount.toFixed(2)}{" "}
+                      <span className="text-zinc-400 text-sm">to risk</span>
+                    </div>
+                  </div>
+                )}
 
                 {computed.riskWarning && (
                   <div className="sm:col-span-2">
