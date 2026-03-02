@@ -4,8 +4,9 @@ import tailwindcss from '@tailwindcss/vite'
 
 // https://vite.dev/config/
 export default defineConfig({
+  base: '/Lot_Size_Calculator/',
   plugins: [
-    react(), 
+    react(),
     tailwindcss()
   ],
 })
